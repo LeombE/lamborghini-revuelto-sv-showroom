@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revuelto SV Showroom</title>
+<meta name="description" content="Walk up to a Lamborghini Revuelto SV, open the scissor door, get in and use the controls. Real-time 3D in the browser.">
+<meta name="color-scheme" content="light">
+<link rel="preload" href="vendor/barlow/barlow-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="vendor/barlow/barlow-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/slab.css">
+<link rel="stylesheet" href="css/play.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/build/three.module.js",
+    "three/addons/": "./vendor/three/examples/jsm/",
+    "three/examples/jsm/": "./vendor/three/examples/jsm/",
+    "postprocessing": "./vendor/postprocessing/build/index.js",
+    "n8ao": "./vendor/n8ao/dist/N8AO.js",
+    "three-mesh-bvh": "./vendor/three-mesh-bvh/build/index.module.js"
+  }
+}
+</script>
+</head>
+<body data-ui="load">
+<div id="app"></div>
+
+<!-- Line drawing shown while loading: the faint layer is the whole car, the dark layer is traced as the download progresses -->
+<div id="plan" aria-hidden="true"><svg class="pencil"><path/><path class="r"/></svg><svg class="pen"><path/><path class="r"/></svg></div>
+
+<!-- On foot and in the car: crosshair, prompt, key bar -->
+<div id="play">
+  <svg id="cross" viewBox="-32 -32 64 64" aria-hidden="true">
+    <path class="lead" pathLength="1" d="M8.400 6.300 48 36"/>
+    <g class="hex"><path class="sh" d="M12 0 6 10.400H-6L-12 0-6-10.400H6Z"/><path d="M12 0 6 10.400H-6L-12 0-6-10.400H6Z"/></g>
+    <g class="drag"><path class="sh" d="M-19-6-25 0-19 6M19-6 25 0 19 6"/><path d="M-19-6-25 0-19 6M19-6 25 0 19 6"/></g>
+    <circle class="dot" r="2.200"/>
+  </svg>
+  <div id="prompt"><span id="promptKey"></span><b id="promptHow"></b><span id="promptText"></span></div>
+  <div id="bar"></div>
+</div>
+<button id="more" type="button">Menu</button>
+
+<!-- Bottom panel. Only the start page is written here, js/ui/panel.js adds the menu and the help pages -->
+<main id="slab" class="open modal">
+  <div class="body">
+    <div class="view" data-view="intro">
+      <h1>Revuelto SV <span>Showroom</span></h1>
+      <div class="lead">
+        <p class="keys-only">Walk up to the car, open the scissor door and get in. Then try the switches, knobs and screens.</p>
+        <p class="touch-only">Open this page on a computer with a mouse and keyboard to walk around, open the doors and get in. Here you can drag to look around.</p>
+        <div id="loading" role="status"><span id="loadPct">0%</span><span id="loadText">Loading code</span></div>
+        <p id="short" role="status" hidden>Some car files did not download, so gray blocks stand in. <button class="ln" type="button" data-reload>Reload</button></p>
+        <button id="start" class="go" type="button" hidden><span class="keys-only">Enter the showroom</span><span class="touch-only">Just look around</span></button>
+      </div>
+      <div class="hand" role="img" aria-label="Controls: mouse to look, W A S D to move, E to use, F to get out, C to switch seats, V for the free camera">
+        <svg viewBox="0 0 282 116">
+          <g><rect class="on" x="44.500" y=".5" width="35" height="35" rx="3"/><text class="cap" x="62" y="23.500">W</text><rect x="84.500" y=".5" width="35" height="35" rx="3"/><text class="cap" x="102" y="23.500">E</text></g>
+          <g><rect class="on" x="14.500" y="40.500" width="35" height="35" rx="3"/><text class="cap" x="32" y="63.500">A</text><rect class="on" x="54.500" y="40.500" width="35" height="35" rx="3"/><text class="cap" x="72" y="63.500">S</text><rect class="on" x="94.500" y="40.500" width="35" height="35" rx="3"/><text class="cap" x="112" y="63.500">D</text><rect x="134.500" y="40.500" width="35" height="35" rx="3"/><text class="cap" x="152" y="63.500">F</text></g>
+          <g><rect x="114.500" y="80.500" width="35" height="35" rx="3"/><text class="cap" x="132" y="103.500">C</text><rect x="154.500" y="80.500" width="35" height="35" rx="3"/><text class="cap" x="172" y="103.500">V</text></g>
+          <text x="36" y="23.500" text-anchor="end">Move</text><text x="128" y="23.500">Use</text><text x="178" y="63.500">Get out</text><text x="106" y="103.500" text-anchor="end">Switch seats</text><text x="198" y="103.500">Free camera</text>
+        </svg>
+        <svg viewBox="0 0 62 116"><path d="M31 .8C14 .8 7 12 7 26v24c0 15 9 25 24 25s24-10 24-25V26C55 12 48 .8 31 .8ZM31 1v11M31 24v7M7 31h48"/><rect class="on" x="28.500" y="12.500" width="5" height="11" rx="2.500"/><text x="31" y="103.500" text-anchor="middle">Look</text></svg>
+      </div>
+      <p class="small" id="credit">The car was modeled from scratch in Blender code, using officially published photos as reference. A personal learning project, not affiliated with Automobili Lamborghini.</p>
+    </div>
+  </div>
+  <div class="edge" aria-hidden="true"></div>
+</main>
+<p id="toast" role="status"></p>
+
+<noscript><p style="position:fixed;inset:1rem 1rem auto;padding:1rem;background:#171e22;color:#fff;z-index:9">This showroom needs JavaScript. Turn it on in the browser settings, then reload the page.</p></noscript>
+<script nomodule>document.getElementById('loadPct').textContent = ''; document.getElementById('loadText').textContent = 'This browser is too old. Please use Chrome or Edge.';</script>
+<script type="module" src="js/main.js" onerror="document.getElementById('loadPct').textContent='';document.getElementById('loadText').textContent='Failed to load. Please reload the page.'"></script>
+</body>
+</html>

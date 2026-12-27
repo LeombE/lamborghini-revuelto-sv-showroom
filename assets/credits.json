@@ -1,0 +1,5 @@
+{
+  "car": "The car was modeled from scratch in Blender code, using officially published photos as reference.",
+  "note": "A personal learning project, not affiliated with Automobili Lamborghini.",
+  "libs": ["three.js (MIT)", "postprocessing (Zlib)", "N8AO (CC0)", "three-mesh-bvh (MIT)", "Barlow typeface (OFL)"]
+}

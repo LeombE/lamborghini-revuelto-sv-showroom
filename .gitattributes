@@ -1,0 +1,5 @@
+# Store every file as it is, without converting line endings (start.bat needs Windows line endings)
+* -text
+*.glb binary
+*.bin binary
+*.woff2 binary

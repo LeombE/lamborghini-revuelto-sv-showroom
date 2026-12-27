@@ -1,0 +1,14 @@
+# Packed copy, rebuilt by: node tools/pack.mjs
+/dist/
+/dist.files.json
+# Screenshots, renders and other temporary files
+/.work/
+# Downloaded car models and what the import tool makes of them (docs/CUSTOM_CAR_MODEL.md)
+/downloads/
+/new_car/
+# Paths that are only valid on one computer
+/tools/env.local.sh
+__pycache__/
+node_modules/
+*.blend
+*.blend1

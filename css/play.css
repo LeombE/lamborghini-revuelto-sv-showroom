@@ -1,0 +1,232 @@
+/* Crosshair, prompt, key bar and toast. This layer ignores the mouse */
+#play,
+#toast {
+  position: fixed;
+  pointer-events: none;
+  user-select: none;
+  --k: var(--silver);
+  --kt: var(--ink);
+  color: var(--paper);
+}
+#play {
+  inset: 0;
+  z-index: 1;
+}
+body:not([data-ui='play']) #play {
+  display: none;
+}
+
+#cross {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4rem;
+  height: 4rem;
+  margin: -2rem;
+  overflow: visible;
+  fill: none;
+}
+#cross .dot {
+  fill: #fff;
+  stroke: rgb(23 30 34 / 0.75);
+  stroke-width: 1.25;
+}
+#cross .hex,
+#cross .drag {
+  opacity: 0;
+  transform: scale(0.55);
+  transition:
+    opacity 0.07s,
+    transform 0.11s var(--cut);
+}
+#cross .hex path {
+  stroke: #fff;
+  stroke-width: 2;
+}
+/* A dark outline keeps the white lines readable on light bodywork */
+#cross .hex path.sh,
+#cross .drag path.sh {
+  stroke: rgb(23 30 34 / 0.75);
+  stroke-width: 4.5;
+}
+#cross .drag path {
+  stroke: #fff;
+  stroke-width: 2.25;
+}
+#cross .lead {
+  stroke: var(--red);
+  stroke-width: 2;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+#play.hot #cross .hex,
+#play.hot.pull #cross .drag {
+  opacity: 1;
+  transform: none;
+}
+#play.hot #cross .lead {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.12s linear;
+}
+#play.hit #cross .hex {
+  transform: scale(0.78);
+}
+#play.read #cross .lead {
+  stroke-dashoffset: 1;
+}
+
+#prompt {
+  position: absolute;
+  left: calc(50% + 3rem);
+  top: calc(50% + 2.25rem);
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  height: 2.5rem;
+  padding: 0 0.95rem 0 0.5rem;
+  white-space: nowrap;
+  background: rgb(23 30 34 / 0.9);
+  border-left: 2px solid var(--red);
+  opacity: 0;
+}
+/* Farther away while pointing at a screen, so its buttons stay visible. play.js sets the length of the pointer
+   line */
+#play.far #prompt {
+  left: calc(50% + 7rem);
+  top: calc(50% + 5.25rem);
+}
+#play.hot #prompt {
+  opacity: 1;
+  transition: opacity 0.06s 0.06s;
+}
+#play.read #prompt {
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+#promptKey {
+  display: flex;
+}
+/* "Drag to" reads as one sentence with the text after it */
+#prompt b {
+  margin-right: -0.375rem;
+  font-weight: 400;
+  color: #c3cdd2;
+}
+#prompt b:empty {
+  display: none;
+}
+
+#bar {
+  position: absolute;
+  left: 50%;
+  bottom: 1.5rem;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1.5rem;
+  padding: 0.625rem 1.1rem;
+  background: rgb(23 30 34 / 0.8);
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+  opacity: 0;
+  transition: opacity 0.6s linear;
+}
+#bar span {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  white-space: nowrap;
+}
+#bar em {
+  font-style: normal;
+  margin-left: 0.35rem;
+}
+#bar.on {
+  opacity: 1;
+  transition-duration: 0.15s;
+}
+#bar.dim {
+  opacity: 0.42;
+}
+.moving #cross,
+.moving #prompt,
+.moving #bar,
+.orbit #cross,
+.orbit #prompt,
+.touch #bar,
+[data-peek] #bar {
+  display: none;
+}
+
+#toast {
+  left: 50%;
+  bottom: 5.25rem;
+  z-index: 4;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  padding: 0.55rem 1.1rem;
+  background: rgb(23 30 34 / 0.92);
+  font-size: 1rem;
+  line-height: 1.5;
+  text-align: center;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.15s linear,
+    visibility 0s 0.15s;
+}
+#toast.on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.08s linear;
+}
+body:has(#slab.open) #toast {
+  bottom: auto;
+  top: 1.5rem;
+}
+
+/* Touch screens have no Esc key, so they get a menu button */
+#more {
+  position: fixed;
+  right: 1rem;
+  top: 1rem;
+  z-index: 2;
+  height: 2.75rem;
+  padding: 0 1.1rem;
+  background: rgb(23 30 34 / 0.85);
+  color: var(--paper);
+  font-size: 0.9375rem;
+}
+#more:focus-visible {
+  outline-color: #fff;
+}
+body:not(.touch) #more,
+body:not([data-ui='play']) #more {
+  display: none;
+}
+
+/* When the pointer cannot be locked and dragging looks around instead: the cursor points at things, the
+   crosshair is hidden and the prompt sits at the bottom */
+.drag-look #cross {
+  display: none;
+}
+.drag-look #prompt,
+.drag-look #play.far #prompt {
+  left: 50%;
+  top: auto;
+  bottom: 6.5rem;
+  transform: translateX(-50%);
+}
+.drag-look canvas {
+  cursor: grab;
+}
+.drag-look.aimed canvas {
+  cursor: pointer;
+}
+.drag-look canvas:active {
+  cursor: grabbing;
+}

@@ -1,0 +1,628 @@
+/* Bottom panel. Its upper edge is the beltline of the car: high on the left, sloping down to the kink at --kx,
+   then level */
+#slab {
+  --gut: max(3rem, (100vw - 100rem) / 2);
+  --kx: calc(var(--gut) + 34rem);
+  --drop: calc(var(--kx) * 0.105);
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 3;
+  pointer-events: none;
+  transform: translateY(102%);
+  visibility: hidden;
+  transition:
+    transform 0.42s var(--cut),
+    visibility 0s 0.42s;
+}
+#slab.open {
+  transform: none;
+  visibility: visible;
+  transition:
+    transform 0.42s var(--cut),
+    visibility 0s;
+}
+.body {
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-3) transparent;
+  padding: calc(var(--drop) - 1.1rem) var(--gut) 1.4rem;
+  background: var(--silver);
+  transition: background-color 0.4s linear;
+  clip-path: polygon(
+    0 1px,
+    var(--kx) calc(var(--drop) + 1px),
+    100% calc(var(--drop) + 1px),
+    100% 100%,
+    0 100%
+  ); /* 1px below the red line, so no light edge shows */
+}
+#slab.modal .body {
+  pointer-events: auto;
+}
+[data-mood='night'] .body {
+  --silver: #b9c3c8;
+}
+.edge {
+  position: absolute;
+  inset: 0;
+  transition: --p 0.35s linear;
+  background: linear-gradient(90deg, var(--red) calc(var(--p) * 100%), rgb(23 30 34 / 0.3) 0);
+  clip-path: polygon(
+    0 0,
+    var(--kx) var(--drop),
+    100% var(--drop),
+    100% calc(var(--drop) + 2.5px),
+    var(--kx) calc(var(--drop) + 2.5px),
+    0 2.5px
+  );
+}
+
+.view {
+  display: grid;
+  gap: 0 3rem;
+  align-items: start;
+}
+/* The first column reaches up into the slope, the others start below the level part */
+.view > :not(h1, .head) {
+  padding-top: 2.5rem;
+}
+h1,
+h2 {
+  margin: 0;
+  font-weight: 600;
+  text-wrap: balance;
+}
+h1 {
+  font: 600 3.5rem/1.05 var(--sans);
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+}
+h1 span {
+  display: block;
+}
+h2 {
+  font-size: 1.75rem;
+  line-height: 1.25;
+}
+h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.go {
+  height: 3.25rem;
+  padding: 0 2.5rem;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+  font-size: 1.0625rem;
+  letter-spacing: 0.02em;
+  transition: background-color 0.12s;
+}
+.go:hover {
+  background: #2f3b42;
+}
+.go:active {
+  background: #000;
+}
+.ln {
+  min-height: 2.75rem;
+  white-space: nowrap;
+  font-size: 0.9375rem;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+}
+.ln:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* Start page */
+[data-view='intro'] {
+  grid-template-columns: auto minmax(16rem, 1fr) auto;
+  column-gap: 4rem;
+}
+.lead p:not(#short) {
+  max-width: 26rem;
+  margin-bottom: 1rem;
+  text-wrap: balance;
+}
+#loading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  height: 3.25rem;
+  line-height: 1.4;
+}
+#loadPct {
+  font: 600 1.5rem/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  min-width: 2.4em;
+}
+#loadPct:empty {
+  display: none;
+}
+#short {
+  max-width: 26em;
+  margin: 0.75rem 0;
+  text-wrap: balance;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+#short .ln {
+  min-height: 0;
+  margin: -0.4rem 0;
+  padding: 0.4rem 0.25rem;
+}
+.small {
+  grid-column: 1 / -1;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+.view > .small {
+  padding-top: 0.9rem;
+}
+.hand {
+  display: flex;
+  gap: 2.2rem;
+}
+.hand svg {
+  display: block;
+  overflow: visible;
+  height: 7.25rem;
+  width: auto;
+  fill: none;
+  stroke: var(--ink);
+}
+.hand rect.on {
+  fill: var(--ink);
+}
+.hand text {
+  fill: var(--ink);
+  stroke: none;
+  font: 15px var(--sans);
+}
+.hand .cap {
+  font: 600 16px var(--sans);
+  text-anchor: middle;
+}
+.hand .on + .cap {
+  fill: var(--paper);
+}
+.touch .hand,
+.touch .keys-only,
+.touch [data-fader='sensitivity'],
+body:not(.touch) .touch-only {
+  display: none;
+}
+
+/* Menu */
+[data-view='menu'] {
+  grid-template-columns: 12rem max-content 11.5rem minmax(15rem, 22rem);
+  justify-content: space-between;
+}
+.head h2 {
+  margin-bottom: 1rem;
+}
+.head .go {
+  width: 100%;
+  padding: 0;
+}
+.head p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  margin-top: 0.35rem;
+}
+.chips {
+  display: flex;
+  gap: 0.625rem;
+}
+.chips label {
+  position: relative;
+  width: 3.75rem;
+  text-align: center;
+  font-size: 0.875rem;
+  line-height: 1.2;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.chips i {
+  display: block;
+  height: 5.25rem;
+  margin-bottom: 0.55rem;
+  background: linear-gradient(112deg, var(--c) 18%, color-mix(in oklab, var(--c), var(--f) 42%) 46%, var(--c) 74%);
+}
+.chips input,
+.seg input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.chips :checked + i {
+  box-shadow:
+    0 0 0 3px var(--silver),
+    0 0 0 5px var(--ink);
+}
+.chips :checked ~ span {
+  color: var(--ink);
+  font-weight: 600;
+}
+.chips label:hover span {
+  color: var(--ink);
+}
+.chips :focus-visible + i {
+  outline: 2px solid var(--ink);
+  outline-offset: 7px;
+}
+[role='radiogroup'] + [role='radiogroup'] {
+  margin-top: 0.8rem;
+}
+.seg {
+  display: flex;
+  border: 1px solid var(--ink);
+}
+.seg label {
+  position: relative;
+  flex: 1;
+}
+.seg span {
+  display: grid;
+  place-items: center;
+  height: 2.75rem;
+  font-size: 0.9375rem;
+  transition: background-color 0.12s;
+}
+.seg label:hover span {
+  background: rgb(23 30 34 / 0.1);
+}
+.seg :checked + span {
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+.seg :focus-visible + span {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+  z-index: 1;
+}
+.fader {
+  display: grid;
+  grid-template-columns: 5.75rem 1fr 3rem;
+  white-space: nowrap;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.9375rem;
+}
+.fader output {
+  font: 400 0.9375rem var(--sans);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.fader input {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 2.75rem;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  --track: linear-gradient(90deg, var(--ink) var(--v, 50%), var(--ink-3) 0);
+}
+.fader input::-webkit-slider-runnable-track {
+  height: 2px;
+  background: var(--track);
+}
+.fader input::-moz-range-track {
+  height: 2px;
+  background: var(--track);
+}
+.fader input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 0.625rem;
+  height: 1.375rem;
+  margin-top: calc(1px - 0.6875rem);
+  background: var(--ink);
+}
+.fader input::-moz-range-thumb {
+  width: 0.625rem;
+  height: 1.375rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--ink);
+}
+.fader input:focus-visible {
+  outline-offset: -4px;
+}
+/* Middle = default */
+.fader.mid input {
+  background: linear-gradient(var(--ink-3) 0 0) center calc(50% + 0.75rem) / 1px 0.3rem no-repeat;
+}
+.tick {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  margin-left: 6.5rem;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+.tick input {
+  appearance: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  border: 1px solid var(--ink);
+  cursor: pointer;
+}
+.tick input:checked {
+  background: var(--ink);
+  box-shadow: inset 0 0 0 3px var(--silver);
+}
+
+/* Controls, credits */
+[data-view='keys'] {
+  grid-template-columns: 9rem repeat(5, auto);
+  justify-content: space-between;
+  column-gap: 1.5rem;
+}
+dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.4rem 0.8rem;
+  align-items: center;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+dt {
+  display: flex;
+  gap: 0.2rem;
+  justify-content: flex-end;
+}
+dd {
+  margin: 0;
+  white-space: nowrap;
+}
+.peek .modal-only,
+#slab:not(.peek) .peek-only {
+  display: none;
+}
+.head .note {
+  font-size: 0.9375rem;
+  color: var(--ink-2);
+}
+[data-view='credits'] {
+  grid-template-columns: 12rem minmax(0, 1fr);
+}
+.prose {
+  max-width: 40rem;
+}
+.prose > * + * {
+  margin-top: 0.75rem;
+}
+#creditText {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem 3rem;
+  max-width: none;
+}
+#creditText > * {
+  margin: 0;
+}
+.prose ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 1.5rem;
+}
+[data-view='error'] {
+  grid-template-columns: minmax(12rem, auto) minmax(0, 1fr);
+}
+[data-view='error'] h2 {
+  max-width: 20rem;
+}
+.prose ol {
+  margin: 0;
+  padding: 0 0 0 1.2em;
+}
+.prose details {
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+}
+.prose summary {
+  min-height: 2.75rem;
+  line-height: 2.75rem;
+  cursor: pointer;
+}
+.prose code {
+  display: block;
+  max-height: 8em;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-size: 0.8125rem;
+  user-select: text;
+}
+
+/* Key caps. --k is the color of the cap, --kt of the letter */
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 0.38rem;
+  border-radius: 2px;
+  background: var(--k, var(--ink));
+  color: var(--kt, var(--paper));
+  font: 600 0.875rem/1 var(--sans);
+  white-space: nowrap;
+}
+kbd svg {
+  display: block;
+  width: 1rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  overflow: visible;
+}
+kbd:has(svg) {
+  background: none;
+  color: inherit;
+  padding: 0;
+  min-width: 1.25rem;
+}
+
+@media (max-width: 74rem) {
+  #slab {
+    --gut: 2.25rem;
+    --kx: min(34rem, 62vw);
+  }
+  .view {
+    column-gap: 2rem;
+  }
+  h1 {
+    font-size: 3rem;
+  }
+  [data-view='menu'] {
+    grid-template-columns: 11rem auto minmax(12rem, 1fr);
+    row-gap: 0;
+  }
+  [data-view='menu'] .faders {
+    grid-column: 2 / -1;
+    padding-top: 0.75rem;
+  }
+  [data-view='keys'] {
+    grid-template-columns: 9rem repeat(3, auto);
+    column-gap: 1.25rem;
+  }
+  [data-view='keys'] section:nth-of-type(n + 4) {
+    padding-top: 1rem;
+  }
+  [data-view='keys'] section:nth-of-type(4) {
+    grid-column: 2;
+  }
+}
+@media (max-width: 60rem) {
+  [data-view='intro'] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  [data-view='intro'] h1 {
+    grid-column: 1 / -1;
+    font-size: 2.75rem;
+    padding-top: 0.5rem;
+  }
+  [data-view='intro'] h1 span {
+    display: inline;
+  }
+  .view[data-view='intro'] > :not(h1, .small) {
+    padding-top: 1rem;
+  }
+}
+@media (max-width: 44rem) {
+  #slab {
+    --gut: 1.25rem;
+    --kx: 58vw;
+  }
+  .body {
+    padding-top: calc(var(--drop) + 0.4rem);
+  }
+  #slab .view {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #slab .view > * {
+    grid-column: 1;
+  }
+  #slab [data-view='keys'] {
+    grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+  }
+  #slab [data-view='keys'] > section {
+    grid-column: auto;
+  }
+  #slab [data-view='keys'] > .head {
+    grid-column: 1 / -1;
+  }
+  .view > :not(h1, .head) {
+    padding-top: 1.1rem;
+  }
+  [data-view='intro'] h1 {
+    font-size: clamp(1.75rem, 9vw, 2.75rem);
+  }
+  .hand {
+    gap: 0.8rem 1.2rem;
+    flex-wrap: wrap;
+  }
+  .hand svg {
+    height: 6.4rem;
+  }
+  .chips {
+    flex-wrap: wrap;
+  }
+  .chips label {
+    width: calc((100% - 5 * 0.625rem) / 6);
+    min-width: 2.75rem;
+  }
+  .chips i {
+    height: 3.5rem;
+  }
+  .lead .go,
+  .head .go {
+    width: 100%;
+    max-width: 24rem;
+  }
+}
+@media (max-width: 22rem) {
+  .chips label {
+    width: calc((100% - 2 * 0.625rem) / 3);
+  }
+}
+@media (max-height: 40rem) {
+  .chips i {
+    height: 3.25rem;
+  }
+}
+@media (max-height: 34rem) {
+  #slab {
+    --drop: calc(var(--kx) * 0.06);
+  }
+  .body {
+    padding-top: calc(var(--drop) + 0.2rem);
+  }
+  h1 {
+    font-size: 2.5rem;
+  }
+  .view > :not(h1, .head) {
+    padding-top: 1.1rem;
+  }
+}
+/* Windows high-contrast mode: these show their state through the background, so keep the system from changing
+   it */
+@media (forced-colors: active) {
+  .go,
+  .chips i,
+  .seg span,
+  .fader input,
+  .tick input,
+  kbd {
+    forced-color-adjust: none;
+  }
+}

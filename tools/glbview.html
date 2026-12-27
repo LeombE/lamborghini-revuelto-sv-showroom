@@ -1,0 +1,167 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>GLB viewer</title>
+<body style="margin: 0">
+  <script type="importmap">
+    {
+      "imports": { "three": "../vendor/three/build/three.module.js", "three/addons/": "../vendor/three/examples/jsm/" }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { createMaterials } from '../js/car/materials.js';
+    const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.15;
+    document.body.append(r.domElement);
+    const s = new THREE.Scene();
+    s.background = new THREE.Color('#b9bcbe');
+    s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.03).texture;
+    const car = new THREE.Group();
+    s.add(car);
+    const sun = new THREE.DirectionalLight('#fff', 1.6);
+    sun.position.set(3, 6, 4);
+    s.add(sun);
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(9, 64),
+      new THREE.MeshStandardMaterial({ color: '#8b8e90', roughness: 0.9 }),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    s.add(floor);
+    const lib = createMaterials({ state: { get: (k) => (k === 'paint' ? 'argento' : null), on() {} } }),
+      ori = new Map();
+    const clay = new THREE.MeshStandardMaterial({ color: '#c8c8c4', roughness: 0.55, side: THREE.DoubleSide }),
+      clayW = clay.clone(),
+      nor = new THREE.MeshNormalMaterial();
+    clayW.polygonOffset = true;
+    clayW.polygonOffsetFactor = 1;
+    clayW.polygonOffsetUnits = 1;
+    // Shows faces that point the wrong way in red
+    const back = new THREE.ShaderMaterial({
+      side: THREE.DoubleSide,
+      vertexShader: `
+        varying vec3 n;
+        void main() {
+          n = normalize(normalMatrix * normal);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: `
+        varying vec3 n;
+        void main() {
+          float d = 0.35 + 0.65 * abs(normalize(n).z);
+          gl_FragColor = vec4(gl_FrontFacing ? vec3(0.75 * d) : vec3(1.0, 0.05 * d, 0.05 * d), 1.0);
+        }`,
+    });
+    const wires = new THREE.Group();
+    s.add(wires);
+    const O = {
+      left: [[9, 0.55, 0]],
+      right: [[-9, 0.55, 0]],
+      front: [[0, 0.55, 9]],
+      rear: [[0, 0.55, -9]],
+      top: [[0, 9, 0.001]],
+      bottom: [[0, -9, 0.001]],
+    };
+    const P = {
+      front34: [[3.6, 1.35, 5], [0, 0.45, 0.3], 38],
+      rear34: [[-3.7, 1.45, -5], [0, 0.5, -0.3], 38],
+      front34low: [[2.6, 0.55, 5.4], [0, 0.5, 0.4], 34],
+      rearhigh: [[2.8, 2.9, -4.6], [0, 0.5, -0.6], 40],
+      driver: [[0.37, 0.94, 0.02], [0.3, 0.78, 0.79], 72],
+      passenger: [[-0.37, 0.94, 0.02], [-0.22, 0.74, 0.79], 72],
+      console: [[0.3, 0.96, 0.09], [0, 0.53, 0.49], 58],
+      cluster: [[0.37, 0.93, 0.17], [0.37, 0.785, 0.79], 48],
+      seats: [[0.05, 1.0, 0.66], [0, 0.55, -0.3], 78],
+      doorcard: [[0.1, 0.94, 0.08], [0.78, 0.56, 0.36], 70],
+      wheel: [[2.6, 0.55, 2.2], [0.86, 0.36, 1.39], 30],
+    };
+    window.viewer = {
+      async add(b64) {
+        const u = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+        const g = await new GLTFLoader().parseAsync(u.buffer, '');
+        car.add(g.scene);
+        g.scene.traverse((o) => {
+          if (o.isMesh) ori.set(o, o.material);
+        });
+      },
+      // c: { view | pos, at, roll, fov | ortho: true, scale }
+      // opt: { mode, size, pose: { <node>: { rot: [x, y, z] } }, hide: [names], only: [names], bg, floor }
+      render(c, opt = {}) {
+        const [w, h] = opt.size ?? [960, 540];
+        r.setSize(w, h, false);
+        floor.visible = opt.floor !== false;
+        s.background.set(opt.bg ?? '#b9bcbe');
+        for (const [n, p] of Object.entries(opt.pose ?? {})) {
+          const o = car.getObjectByName(n);
+          if (o) {
+            if (p.rot) o.rotation.set(...p.rot, 'ZXY');
+            if (p.pos) o.position.set(...p.pos);
+          }
+        }
+        car.traverse((o) => {
+          if (opt.hide?.length) {
+            if (opt.hide.includes(o.name)) o.visible = false;
+          }
+        });
+        if (opt.only?.length) {
+          car.traverse((o) => {
+            if (o.isMesh) o.visible = false;
+          });
+          for (const n of opt.only)
+            car.getObjectByName(n)?.traverse((o) => {
+              o.visible = true;
+            });
+        }
+        const mode = opt.mode ?? 'shaded';
+        wires.clear();
+        const soft = mode === 'clay' || mode === 'wire';
+        r.toneMappingExposure = soft ? 0.5 : 1.15;
+        sun.intensity = soft ? 3.2 : 1.6;
+        sun.position.set(...(soft ? [5, 5, 2] : [3, 6, 4]));
+        car.updateMatrixWorld(true);
+        for (const [m, orig] of ori) {
+          m.material =
+            mode === 'shaded'
+              ? (lib.get(orig.name) ?? orig)
+              : mode === 'clay'
+                ? clay
+                : mode === 'wire'
+                  ? clayW
+                  : mode === 'normals'
+                    ? nor
+                    : back;
+          if (mode === 'wire' && m.visible) {
+            const l = new THREE.LineSegments(
+              new THREE.WireframeGeometry(m.geometry),
+              new THREE.LineBasicMaterial({ color: '#1d2a33', transparent: true, opacity: 0.45 }),
+            );
+            l.applyMatrix4(m.matrixWorld);
+            wires.add(l);
+          }
+        }
+        let cam;
+        const o = O[c.view],
+          p = P[c.view];
+        if (o || c.ortho) {
+          const sc = c.scale ?? 5.6,
+            a = w / h;
+          cam = new THREE.OrthographicCamera(-sc / 2, sc / 2, sc / 2 / a, -sc / 2 / a, 0.01, 60);
+          cam.position.set(...(c.pos ?? o[0]));
+          if (c.view === 'top' || c.view === 'bottom') cam.up.set(1, 0, 0);
+          cam.lookAt(...(c.at ?? (c.view === 'top' || c.view === 'bottom' ? [0, 0, 0] : [0, 0.55, 0])));
+        } else {
+          cam = new THREE.PerspectiveCamera(c.fov ?? p?.[2] ?? 40, w / h, 0.01, 80);
+          cam.position.set(...(c.pos ?? p[0]));
+          cam.lookAt(...(c.at ?? p[1]));
+          if (c.roll) cam.rotateZ(c.roll);
+          // cx, cy: principal point offset of a cropped photo, in pixels at a width of 1920, positive to the right and down
+          if (c.cx || c.cy) cam.setViewOffset(w, h, (-(c.cx ?? 0) * w) / 1920, (-(c.cy ?? 0) * w) / 1920, w, h);
+        }
+        r.render(s, cam);
+        return r.domElement.toDataURL('image/png');
+      },
+    };
+  </script>
+</body>
