@@ -2,7 +2,7 @@
 Listens on this machine only, so nobody else can connect.
 """
 
-import http.server, os, sys, threading, webbrowser
+import http.server, os, socketserver, sys, threading, webbrowser
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 
@@ -35,10 +35,24 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+class Server(http.server.ThreadingHTTPServer):
+    def server_bind(self):
+        # The original also looks up the name of the computer, which fails when that is not written in Latin letters
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address
+
+    def handle_error(self, request, client_address):
+        # Browsers drop connections whenever a page is closed or reloaded, that is nothing to report. For anything else,
+        # print only the kind of error: its text comes from the system, in the language of the system
+        kind = sys.exc_info()[0]
+        if not issubclass(kind, ConnectionError):
+            print(f'A request failed: {kind.__name__}', flush=True)
+
+
 def main():
     for port in range(8080, 8100):
         try:
-            srv = http.server.ThreadingHTTPServer(('127.0.0.1', port), Handler)
+            srv = Server(('127.0.0.1', port), Handler)
             break
         except OSError:
             continue

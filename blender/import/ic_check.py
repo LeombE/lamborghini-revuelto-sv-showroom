@@ -388,7 +388,14 @@ def credits(c, m, out, want, log):
     name, note, deed = license_info(lic.get('license'))
     url = lambda t: (re.search(r'https?://[^\s)<>"\']+', str(t or '')) or [None])[0]
     pick = lambda k: re.sub(r'\s*\(?https?://\S+\)?', '', clean_text(lic.get(k, ''))).strip(' ()') or None
-    e = dict(title=pick('title'), author=pick('author'), source=url(lic.get('source')), license=name or pick('license'))
+    # Without a readable name, the author is credited with the user name from the link to the profile
+    user = (url(lic.get('author')) or '').rstrip('/').split('/')[-1] or None
+    e = dict(
+        title=pick('title'),
+        author=pick('author') or user,
+        source=url(lic.get('source')),
+        license=name or pick('license'),
+    )
     q = lambda k: e[k] or '(to be filled in)'
     link = lambda u: f' ({u})' if u else ''
     used = ', '.join(FILE_NAMES[w] for w in want)

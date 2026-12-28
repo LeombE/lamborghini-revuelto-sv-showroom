@@ -141,7 +141,8 @@ python3 tools/check_glb.py assets/xxx.glb <part>            # node names, triang
 node tools/glbview.cjs --glb assets/a.glb --views front34,rear34 --sheet 1 --out .work    # look at one model without the showroom
 node tools/shot.cjs --views hero,driver --state '{"doorL":true}' --sheet 1 --out .work     # photograph the showroom, --cam for a custom camera
 node tools/play.cjs                                         # one full visit from the door to getting out, all 19 checks must pass
-node tools/regress.cjs                                      # nine earlier bugs, checks that they have not returned
+node tools/regress.cjs                                      # nine earlier bugs that must not return, and every text in English in any browser
+node tools/english.mjs                                      # no Chinese, Japanese or Korean text in files, file names, models and commit messages
 node tools/monkey.cjs                                       # random input, looks for getting stuck and clipping
 node tools/pack.mjs                                         # packs into dist/; the three tests also accept --root dist
 ```

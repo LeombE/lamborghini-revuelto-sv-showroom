@@ -3,6 +3,8 @@
 #   WORK  folder for photos, screenshots and temporary files, default .work in the project
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 [ -f "$ROOT/tools/env.local.sh" ] && . "$ROOT/tools/env.local.sh"
+# Messages in English, whatever language the system uses
+export LC_ALL=C LANGUAGE=en
 export BPY="${BPY:-python3}" WORK="${WORK:-$ROOT/.work}"
 mkdir -p "$WORK"
 

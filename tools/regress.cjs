@@ -1,4 +1,5 @@
-// Regression tests: one for each past bug, so that changes elsewhere do not bring it back.
+// Regression tests: one for each past bug, so that changes elsewhere do not bring it back. The last one makes sure that
+// the page is in English everywhere.
 //   node tools/regress.cjs [which tests to run, e.g. 1,4] [--root dir]
 // Each test opens its own page; without a GPU a full run takes about a minute.
 const lib = require('./lib.cjs');
@@ -19,8 +20,8 @@ const say = (ok, name, got) => {
       (got === undefined ? '' : ': ' + (typeof got === 'string' ? got : JSON.stringify(got))),
   );
 };
-async function open({ q = 'test', size = [320, 180], manual = true, route, init, wait = true } = {}) {
-  const cx = await browser.newContext({ viewport: { width: size[0], height: size[1] } });
+async function open({ q = 'test', size = [320, 180], manual = true, route, init, wait = true, locale } = {}) {
+  const cx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, locale });
   const page = await cx.newPage();
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
@@ -270,6 +271,81 @@ const TESTS = {
         return { total: +Math.abs(list[39] - list[3]).toFixed(2), largestStep: +step.toFixed(2) };
       });
       say(r.largestStep < Math.max(0.25, r.total * 0.35), name, r);
+      await p.done();
+    },
+  ],
+  10: [
+    'every text stays in English in a browser set to Chinese',
+    async (name) => {
+      // Collect everything that is written into the page or drawn on a canvas, from the first moment on
+      const init = () => {
+        const texts = (window.texts = new Set());
+        const fill = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) {
+          texts.add(String(text));
+          return fill.call(this, text, ...rest);
+        };
+        const read = (node) => {
+          if (node.nodeType === Node.TEXT_NODE) return void (node.data.trim() && texts.add(node.data.trim()));
+          if (node.nodeType !== Node.ELEMENT_NODE || ['SCRIPT', 'STYLE'].includes(node.tagName)) return;
+          for (const a of ['aria-label', 'aria-valuetext', 'title', 'alt', 'placeholder'])
+            if (node.getAttribute(a)) texts.add(node.getAttribute(a));
+          node.childNodes.forEach(read);
+        };
+        new MutationObserver((list) => {
+          for (const m of list) m.type === 'childList' ? m.addedNodes.forEach(read) : read(m.target);
+        }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+      };
+      const p = await open({ locale: 'zh-CN', init });
+      await p.click('#start');
+      const r = await p.evaluate(() => {
+        const { state, screens, interact } = __app.ctx;
+        // Let some time pass, then have all three screens draw themselves
+        const run = (seconds) => {
+          __app.step(seconds, 1 / 20);
+          for (const s of ['driver', 'center', 'passenger']) screens.canvas(s);
+        };
+        const set = (o, seconds) => {
+          for (const k in o) state.set(k, o[k]);
+          run(seconds);
+          // Prompts of everything that can be pointed at
+          for (const it of interact.list())
+            for (const x of [0.2, 0.8]) {
+              const text = typeof it.label === 'function' ? it.label({ uv: { x, y: 0.5 } }) : it.label;
+              if (text) window.texts.add(String(text));
+            }
+        };
+        const tap = (id) => {
+          const b = screens.buttons().find((b) => b.id === id);
+          const mid = (i) => b.pts.reduce((s, q) => s + q[i], 0) / b.pts.length;
+          screens.tap('center', mid(0) / 640, 1 - mid(1) / 1024);
+          run(0.6);
+        };
+        set({}, 0.1);
+        set({ seat: 'L', mode: 'seated' }, 0.5);
+        set({ engine: 'on' }, 6);
+        for (const id of ['vehicle', 'drive', 'ambient', 'paint', 'room', 'sound', 'bright']) {
+          tap(id);
+          tap('nav_home');
+        }
+        for (const driveMode of ['citta', 'strada', 'sport', 'corsa']) set({ driveMode }, 4.5);
+        set({ doorL: true, doorR: true, hazard: true, muted: true, headlights: 'low', mood: 'night' }, 3);
+        for (let i = 0; i < 3; i++) {
+          screens.tap('passenger', 0.5, 0.5);
+          run(1);
+        }
+        set({ engine: 'off', ambient: false }, 1);
+        const other = [...window.texts].filter((t) =>
+          /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(t),
+        );
+        return {
+          browser: navigator.language,
+          texts: window.texts.size,
+          other,
+          translate: document.documentElement.translate,
+        };
+      });
+      say(r.browser === 'zh-CN' && r.texts > 200 && !r.other.length && !r.translate, name, r);
       await p.done();
     },
   ],

@@ -124,11 +124,16 @@ def locate(path, work, inner=None):
     return found[0], root, notes
 
 
+# Chinese, Japanese and Korean characters with their punctuation
+EAST_ASIAN = ((0x2E80, 0xD7FF), (0xF900, 0xFAFF), (0xFE30, 0xFE4F), (0xFF00, 0xFFEF), (0x20000, 0x3FFFF))
+
+
 def clean_text(t, n=200):
     """Text that comes from a file: strip angle brackets and control characters, so that it cannot cause trouble when
-    shown in the web page later
+    shown in the web page later. East Asian characters go as well, because the page and the reports are in English
     """
-    return re.sub(r'[<>\x00-\x1f\x7f]', ' ', str(t)).strip()[:n]
+    t = re.sub(r'[<>\x00-\x1f\x7f]', ' ', str(t))
+    return ''.join(c for c in t if not any(a <= ord(c) <= b for a, b in EAST_ASIAN)).strip()[:n]
 
 
 def read_license(root, gltf=None, deep=True):
@@ -167,7 +172,8 @@ class Tex:
     """A texture. Decoded only when needed, then kept at no more than 2048 px."""
 
     def __init__(s, name, data=None, path=None, bimg=None):
-        s.name, s.data, s.path, s.bimg, s._im, s.size, s.err = clean_text(name, 80), data, path, bimg, None, None, None
+        s.name = clean_text(name, 80) or 'unnamed'
+        s.data, s.path, s.bimg, s._im, s.size, s.err = data, path, bimg, None, None, None
 
     def _open(s):
         im = Image.open(io.BytesIO(s.data) if s.data is not None else s.path, formats=PIL_FORMATS)
@@ -242,7 +248,7 @@ class Mat:
     """Unified material description. Colors are in linear space; *_tex is a Tex, *_ch says which channel to use."""
 
     def __init__(s, name):
-        s.name = clean_text(name, 100)
+        s.name = clean_text(name, 100) or 'unnamed'
         s.base = [0.8, 0.8, 0.8]
         s.metal, s.rough, s.alpha, s.emit, s.emit_k, s.coat, s.trans, s.normal_k, s.cutoff = (
             0.0,
@@ -725,6 +731,7 @@ def load(path, work, inner=None, subsurf=None, hidden=False, log=print):
     )
     bpy.app.debug_value = 3
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.preferences.view.use_translate_new_dataname = False
     fp = bpy.context.preferences.filepaths
     fp.use_scripts_auto_execute = False
     gj = None
@@ -942,7 +949,7 @@ def load(path, work, inner=None, subsurf=None, hidden=False, log=print):
             sm.append(key[nm])
         g = np.array(sm)[np.clip(mi, 0, len(sm) - 1)]
         orig = ob.original
-        name = clean_text(orig.get('orig', orig.name), 100)
+        name = clean_text(orig.get('orig', orig.name), 100) or 'unnamed'
         chain = []
         p = inst.parent.original if inst.is_instance and inst.parent else orig.parent
         while p is not None and len(chain) < 12:

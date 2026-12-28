@@ -11,7 +11,7 @@
     "start": "node tools/lib.cjs",
     "test": "node tools/play.cjs && node tools/regress.cjs",
     "test:random": "node tools/monkey.cjs",
-    "lint": "eslint . && prettier --check js css \"tools/*.{cjs,mjs}\"",
+    "lint": "node tools/english.mjs && npx eslint . && npx prettier --check js css \"tools/*.{cjs,mjs}\"",
     "build": "node tools/pack.mjs"
   },
   "devDependencies": {

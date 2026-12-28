@@ -91,7 +91,7 @@ The soft light from the skylight and its bounces between the concrete walls is p
 With `?manual=1` the page does not run on its own clock; a test advances it frame by frame. The whole visit can therefore be checked in a headless browser with software rendering, and the same input always gives the same result.
 
 - [`play.cjs`](tools/play.cjs) makes one full visit with real key presses, from the start screen to getting out again: 19 checks.
-- [`regress.cjs`](tools/regress.cjs) has nine tests, each for a bug that was found and fixed.
+- [`regress.cjs`](tools/regress.cjs) has ten tests: nine for bugs that were found and fixed, and one that opens the showroom in a browser set to another language and makes sure that every text stays in English.
 - [`monkey.cjs`](tools/monkey.cjs) mashes keys from a fixed seed and looks for clipping, stuck states and jumps in every frame. When it finds something, it cuts out the inputs that are not needed, to get short steps to reproduce. One of its finds: pressing `V` next to a leaning pillar could fly the camera straight through it.
 
 ## Project structure
@@ -152,7 +152,7 @@ npm test
 |---|---|
 | `npm test` | the full visit and the regression tests |
 | `npm run test:random` | random input, a bit over a minute |
-| `npm run lint` | ESLint and Prettier |
+| `npm run lint` | language check, ESLint and Prettier |
 | `npm run build` | compresses the models and packs the page into `dist/` |
 | `node tools/shot.cjs --views front34,driver` | screenshots from fixed cameras |
 | `node tools/film.cjs` | a picture of every step of a visit |

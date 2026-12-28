@@ -21,6 +21,8 @@ def T(v):
 
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    # Blender names new objects in the language of its interface, and these names end up in the models
+    bpy.context.preferences.view.use_translate_new_dataname = False
 
 
 # Preview material parameters: (color, metalness, roughness, clear coat, alpha, emission strength). The web page swaps

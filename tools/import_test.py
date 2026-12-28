@@ -19,7 +19,7 @@ Options:
   --only LIST     which tests to run: safety,convert,zip,bare,adjust,hard,web
   --cars LIST     ours,smooth,messy
   --formats LIST  glb,fbx,obj,blend
-  --cases LIST    which of the hard cases to run: names,sketchfab,atlas,dense,nowheel,yaw23,one,...
+  --cases LIST    which of the hard cases to run: names,script,sketchfab,atlas,dense,nowheel,yaw23,one,...
   --work FOLDER   where the test files go
   --reuse         skip steps whose intermediate results still exist
 """
@@ -682,6 +682,13 @@ HARD = {
 }
 
 
+def glb_parts(path):
+    """Split a GLB into header, JSON and the bytes after the JSON"""
+    b = open(path, 'rb').read()
+    n = struct.unpack('<I', b[12:16])[0]
+    return b[:20], json.loads(b[20 : 20 + n]), b[20 + n :]
+
+
 def hard(a):
     import numpy as np, ic_spec as S
 
@@ -874,6 +881,53 @@ def hard(a):
             )
         else:
             print(out[-1500:])
+    # Every name in the file is Chinese: none may reach the models, the credits or the report, which are in English
+    if pick('script'):
+        d = os.path.join(w, 'script')
+        dl = os.path.join(w, 'smooth', 'dl')
+        shutil.rmtree(d, ignore_errors=True)
+        sh(
+            [
+                sys.executable,
+                os.path.abspath(__file__),
+                '--make',
+                json.dumps(dict(car='smooth', work=w, variant='plain', formats=['glb'])),
+            ],
+            os.path.join(w, 'make_plain.log'),
+        )
+        word = chr(0x8F66) + chr(0x6F06)
+        head, j, rest = glb_parts(os.path.join(dl, 'plain.glb'))
+        for k in ('materials', 'meshes', 'nodes', 'images'):
+            for i, x in enumerate(j.get(k, [])):
+                x['name'] = f'{word}{i}'
+        j['asset']['extras'] = dict(title=word, author=f'{word} (https://example.com/someone)')
+        t = json.dumps(j, ensure_ascii=False).encode()
+        t += b' ' * (-len(t) % 4)
+        with open(os.path.join(dl, 'script.glb'), 'wb') as f:
+            f.write(head[:8] + struct.pack('<II', 20 + len(t) + len(rest), len(t)) + b'JSON' + t + rest)
+        code, out, t = tool(
+            'auto',
+            os.path.join(dl, 'script.glb'),
+            '--out',
+            d,
+            '--parts',
+            ','.join(PARTS),
+            '--project',
+            ROOT,
+            '--quick',
+            log=os.path.join(w, 'script.log'),
+        )
+        files = [os.path.join(r, n) for r, _, ns in os.walk(d) for n in ns]
+        bad = [os.path.basename(f) for f in files if word.encode() in open(f, 'rb').read()]
+        say(
+            code == 0 and not bad and len(files) > 10 and word not in out,
+            f'hard case script: Chinese names stay out of all {len(files)} files ({t:.0f} s)'
+            + (f', except: {", ".join(bad)}' if bad else ''),
+        )
+        say(
+            'by someone' in open(os.path.join(d, 'assets', 'credits.json')).read(),
+            'hard case script: the author is credited with the user name from the link',
+        )
     # Model over the face budget: faces are reduced automatically, the wheels are still round and nothing is missing
     if pick('dense'):
         d = os.path.join(w, 'dense')
