@@ -248,7 +248,7 @@ export function createActs(ctx, me) {
       }
       stand(x, z);
     },
-    // Enter the free camera under reduced motion
+    // Enter the free camera with a fade: under reduced motion, or wedged in behind a pillar
     *lift() {
       orbit.cut(Math.atan2(base.x, base.z));
       yield* blink(() => orbit.step(0, NONE, true, base));

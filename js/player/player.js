@@ -226,9 +226,8 @@ export function createPlayer(ctx) {
       squat = false;
       walk.halt();
       state.set('mode', 'orbit');
-      if (me.calm) return start('lift', acts.lift());
-      orbit.start(base, vel);
-      return true;
+      // Fade instead of flying with reduced motion, or when a pillar blocks every way out
+      return (!me.calm && orbit.start(base, vel)) || start('lift', acts.lift());
     },
     update(dt) {
       if (!(dt > 0)) return;

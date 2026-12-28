@@ -2,6 +2,7 @@
 // and W/S to move closer or farther; A/D to orbit; Q/E to go up and down. It coasts after release and starts turning
 // slowly by itself after 8 s without input.
 import * as THREE from 'three';
+import { ROOM, SLABS } from '../world/layout.js';
 import { RAD, TAU, clamp, damp, follow, lerp, ramp, settle, wrap } from './math.js';
 import { isClear, isFree } from './nav.js';
 
@@ -21,6 +22,25 @@ const TILT = 9 * RAD;
 // Rounded max and min: limits are eased into rather than hit
 const softMax = (a, b, s) => 0.5 * (a + b + Math.sqrt((a - b) ** 2 + s * s));
 const softMin = (a, b, s) => -softMax(-a, -b, s);
+const NONE = () => 0;
+// The leaning pillars: how deep a point is inside each of the four sides, with gap added all around
+const depths = ({ base: [x0, x1, z0, z1], lean: [lx, lz] }, { x, y, z }, gap) => [
+  x - x0 - lx * y + gap,
+  x1 + lx * y + gap - x,
+  z - z0 - lz * y + gap,
+  z1 + lz * y + gap - z,
+];
+const inPillar = (p, gap) => SLABS.some((s) => Math.min(...depths(s, p, gap)) > 0);
+// Keep the camera out of the walls and slide it out of a pillar through the nearest side
+const slideOff = (p, gap) => {
+  p.x = clamp(p.x, gap - ROOM.x, ROOM.x - gap);
+  p.z = clamp(p.z, gap - ROOM.z, ROOM.z - gap);
+  for (const s of SLABS) {
+    const d = depths(s, p, gap);
+    const k = Math.min(...d);
+    if (k > 0) p[k === d[0] || k === d[1] ? 'x' : 'z'] += k === d[0] || k === d[2] ? -k : k;
+  }
+};
 export function createOrbit(ctx) {
   const az = { x: 0, v: 0 };
   const el = { x: 0.2, v: 0 };
@@ -148,6 +168,41 @@ export function createOrbit(ctx) {
     out.fov = FOV;
     return out;
   }
+  // While the camera is still flying out, input takes effect only gradually, so that it stays on the way that was checked
+  const grip = () => ramp(0.3, 1.2, t);
+  // One step of the flight, without looking out for pillars
+  function fly(dt, key, reduced, out) {
+    t += dt;
+    const f = key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown');
+    const r = key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft');
+    const u = key('KeyE') - key('KeyQ');
+    if (f || r || u) idle = 0;
+    else idle += dt;
+    rate.az = damp(rate.az, r * grip() * 1.15, 5, dt);
+    rate.el = damp(rate.el, u * grip() * 0.6, 5, dt);
+    rate.d = damp(rate.d, -f * grip() * 0.75, 5, dt);
+    // Flick the mouse and the camera glides on a little farther
+    flick = moved ? damp(flick, clamp((moved / dt) * 0.45, -2.5, 2.5), 18, dt) : flick * Math.exp(-3.6 * dt);
+    if (moved || r) dir = Math.sign(moved || r);
+    moved = 0;
+    auto = damp(auto, idle > IDLE && !reduced ? 1 : 0, idle > IDLE ? 0.7 : 6, dt);
+    goal.az += (rate.az + (r ? 0 : flick * 0.4) + auto * dir * SPIN) * dt;
+    goal.el += rate.el * dt;
+    if (f) goal.d = Math.min(goal.d, far(az.x, el.x));
+    goal.d *= Math.exp(rate.d * dt);
+    goal.az = clamp(goal.az, az.x - 1.3, az.x + 1.3);
+    const hi = 76 * RAD;
+    const lo = Math.asin(clamp((LOW + 0.04 - CY) / Math.max(1, d.x), -1, 1));
+    goal.el = clamp(goal.el, lo, hi);
+    goal.d = clamp(goal.d, near(goal.az, goal.el), FAR);
+    const lag = lerp(0.62, 0.17, ramp(0.2, 1.6, t));
+    follow(az, goal.az, lag, dt);
+    follow(el, goal.el, lag, dt);
+    follow(d, goal.d, lag * 1.25, dt);
+    aim(out);
+    for (const k in off) out[k] += off[k](t);
+    return out;
+  }
   return {
     get blending() {
       return t < 1.3;
@@ -156,32 +211,44 @@ export function createOrbit(ctx) {
       return az.x;
     },
     // Enter from any position: pick up the camera exactly where it is, turn the view smoothly toward the car, then ease
-    // back to a comfortable distance
+    // back to a comfortable distance. Returns false when there is no free way out, wedged in behind a pillar
     start(from, vel) {
       const y = from.y - CY;
       const r = Math.hypot(from.x, y, from.z) || 1;
-      const a0 = Math.atan2(from.x, from.z);
-      az.x = a0;
-      el.x = Math.asin(clamp(y / r, -1, 1));
-      d.x = r;
-      // When the player stands behind a pillar, come out around the side of it
-      for (let i = 0; i < 40; i++) {
-        az.x = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.08;
-        aim(pose);
-        if (isClear(ctx, [from.x, from.z], [pose.x, pose.z], 0.12)) break;
-      }
-      d.x = clamp(r, near(az.x, el.x), far(az.x, el.x));
       const h = Math.max(0.3, Math.hypot(from.x, from.z));
-      az.v = (vel.x * from.z - vel.z * from.x) / (h * h);
-      d.v = (vel.x * from.x + vel.z * from.z) / r;
-      el.v = 0;
-      goal.az = az.x + az.v * 0.25;
-      goal.d = clamp(r, 5.2, 7);
-      goal.el = clamp(el.x, 7 * RAD, 20 * RAD);
-      rate.az = rate.el = rate.d = flick = auto = idle = t = 0;
-      aim(pose);
-      off = { yaw: settle(wrap(from.yaw - pose.yaw), clamp(vel.yaw, -2, 2), 1.15) };
-      for (const k of ['x', 'y', 'z', 'pitch', 'roll', 'fov']) off[k] = settle(from[k] - pose[k], 0, 1.15);
+      const begin = (a, go) => {
+        az.x = a;
+        el.x = Math.asin(clamp(y / r, -1, 1));
+        d.x = clamp(r, near(az.x, el.x), far(az.x, el.x));
+        az.v = (go * (vel.x * from.z - vel.z * from.x)) / (h * h);
+        d.v = (go * (vel.x * from.x + vel.z * from.z)) / r;
+        el.v = 0;
+        goal.az = az.x + az.v * 0.25;
+        goal.d = clamp(r, 5.2, 7);
+        goal.el = clamp(el.x, 7 * RAD, 20 * RAD);
+        rate.az = rate.el = rate.d = flick = auto = idle = moved = t = 0;
+        aim(pose);
+        off = { yaw: settle(wrap(from.yaw - pose.yaw), clamp(vel.yaw, -2, 2), 1.15) };
+        for (const k of ['x', 'y', 'z', 'pitch', 'roll', 'fov']) off[k] = settle(from[k] - pose[k], 0, 1.15);
+      };
+      // Fly the first moments ahead of time to see whether the way is free
+      const free = () => {
+        if (!isClear(ctx, [from.x, from.z], [pose.x, pose.z], 0.12)) return false;
+        while (t < 1.3) if (inPillar(fly(0.05, NONE, true, pose), 0.15)) return false;
+        return true;
+      };
+      // Behind a pillar, come out around the side of it: try directions farther and farther to both sides, first with
+      // the walking speed carried over, then from a standstill
+      const a0 = Math.atan2(from.x, from.z);
+      for (let i = 0; i < 40; i++)
+        for (const go of [1, 0]) {
+          const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.08;
+          begin(a, go);
+          if (!free()) continue;
+          begin(a, go);
+          return true;
+        }
+      return false;
     },
     // Cut directly to a good-looking viewpoint (used when leaving from inside the car)
     cut(a) {
@@ -195,7 +262,7 @@ export function createOrbit(ctx) {
       off = {};
     },
     look(dx, dy, sens) {
-      const k = 0.0021 * sens;
+      const k = 0.0021 * sens * grip();
       goal.az -= dx * k;
       goal.el += dy * k * 0.8;
       moved -= dx * k;
@@ -206,35 +273,8 @@ export function createOrbit(ctx) {
       idle = 0;
     },
     step(dt, key, reduced, out) {
-      t += dt;
-      const f = key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown');
-      const r = key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft');
-      const u = key('KeyE') - key('KeyQ');
-      if (f || r || u) idle = 0;
-      else idle += dt;
-      rate.az = damp(rate.az, r * 1.15, 5, dt);
-      rate.el = damp(rate.el, u * 0.6, 5, dt);
-      rate.d = damp(rate.d, -f * 0.75, 5, dt);
-      // Flick the mouse and the camera glides on a little farther
-      flick = moved ? damp(flick, clamp((moved / dt) * 0.45, -2.5, 2.5), 18, dt) : flick * Math.exp(-3.6 * dt);
-      if (moved || r) dir = Math.sign(moved || r);
-      moved = 0;
-      auto = damp(auto, idle > IDLE && !reduced ? 1 : 0, idle > IDLE ? 0.7 : 6, dt);
-      goal.az += (rate.az + (r ? 0 : flick * 0.4) + auto * dir * SPIN) * dt;
-      goal.el += rate.el * dt;
-      if (f) goal.d = Math.min(goal.d, far(az.x, el.x));
-      goal.d *= Math.exp(rate.d * dt);
-      goal.az = clamp(goal.az, az.x - 1.3, az.x + 1.3);
-      const hi = 76 * RAD;
-      const lo = Math.asin(clamp((LOW + 0.04 - CY) / Math.max(1, d.x), -1, 1));
-      goal.el = clamp(goal.el, lo, hi);
-      goal.d = clamp(goal.d, near(goal.az, goal.el), FAR);
-      const lag = lerp(0.62, 0.17, ramp(0.2, 1.6, t));
-      follow(az, goal.az, lag, dt);
-      follow(el, goal.el, lag, dt);
-      follow(d, goal.d, lag * 1.25, dt);
-      aim(out);
-      for (const k in off) out[k] += off[k](t);
+      fly(dt, key, reduced, out);
+      slideOff(out, 0.1);
       return out;
     },
     // Where to stand on leaving: a free spot in the same direction, one step from the car; if blocked, search to both
