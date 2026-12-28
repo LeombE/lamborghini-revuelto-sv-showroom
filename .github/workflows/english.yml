@@ -1,0 +1,14 @@
+# Checks on every push that all text in the project is in English
+name: English only
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # All commits, because their messages are checked too
+          fetch-depth: 0
+      - run: node tools/english.mjs
